@@ -1,6 +1,6 @@
 
 let debugMode = false;
-const appVersion = "2.1.02025120618h33min40s"; 
+const appVersion = "2.2.02026122616h40m40s";
 const welcomeMsg = '@所有人 温迪复刻了';
 let debugLogEntries = [];
 document.addEventListener('DOMContentLoaded', function() {
@@ -149,164 +149,86 @@ if (localStorage.getItem('theme') === 'light') { //肝帝永不没落！！！�
             }
             return resultsContainer;
         }
+        let activeSearch = null;
+        function showSearchStatus(message, className) {
+            const container = createSearchResultsContainer();
+            const status = document.createElement('div');
+            status.className = className;
+            status.textContent = message;
+            container.replaceChildren(status);
+            container.style.display = 'block';
+            container.setAttribute('aria-live', 'polite');
+        }
         function displaySearchResults(results) {
-            const resultsContainer = createSearchResultsContainer();
-            resultsContainer.innerHTML = '';
-            resultsContainer.style.display = 'block';
-            
-            if (!results || results.length === 0) {
-                const noResultItem = document.createElement('div');
-                noResultItem.className = 'search-result-item';
-                noResultItem.textContent = '未找到相关歌曲';
-                resultsContainer.appendChild(noResultItem);
+            const container = createSearchResultsContainer();
+            container.replaceChildren();
+            container.style.display = 'block';
+            if (!results.length) {
+                showSearchStatus('未找到相关歌曲，请尝试其他关键词', 'search-result-item');
                 return;
             }
-            
-            results.forEach((song) => {
-                const resultItem = document.createElement('div');
-                resultItem.className = 'search-result-item';
-                resultItem.setAttribute('data-id', song.id);
-                
-                const songInfo = document.createElement('div');
-                songInfo.className = 'song-info';
-                
-                const songImage = document.createElement('img');
-                songImage.className = 'song-image';
-                songImage.src = song.img1v1Url || 'https://tse4-mm.cn.bing.net/th/id/OIP-C._qi3Qq0XpVMleF_JEUU_9wAAAA?w=194&h=254&c=7&r=0&o=5&dpr=2&pid=1.7';
-                songImage.alt = song.name || '未知歌曲';
-                songInfo.appendChild(songImage);
-                
-                const songName = document.createElement('div');
-                songName.className = 'song-name';
-                songName.textContent = song.name || '未知歌曲';
-                songInfo.appendChild(songName);
-                
-                const songArtists = document.createElement('div');
-                songArtists.className = 'song-artists';
-                songArtists.textContent = (song.artists && song.artists.map(artist => artist.name).join(', ')) || '未知艺术家';
-                songInfo.appendChild(songArtists);
-                
-                const addButton = document.createElement('button');
-                addButton.className = 'add-to-playlist-btn';
-                addButton.textContent = '添加';
-                addButton.title = '添加到播放列表';
-                addButton.style.cssText = `
-                    background: var(--primary-color);
-                    color: white;
-                    border: none;
-                    border-radius: 4px;
-                    padding: 5px 10px;
-                    cursor: pointer;
-                    cursor: url('ctmcur/Hand.cur'), pointer;
-                    font-size: 12px;
-                    margin-left: 10px;
-                    flex-shrink: 0;
-                `;
-                
-                addButton.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const songId = resultItem.getAttribute('data-id');
-                    const musicUrl = `https://music.163.com/song/media/outer/url?id=${songId}.mp3`;
-                    const songName = song.name || '未知歌曲';
-                    
-                    addDebugLog(`尝试添加歌曲到播放列表: ${songName}`);
-                    addDebugLog(`歌曲ID: ${songId}`);
-                    addDebugLog(`生成的URL: ${musicUrl}`);
-                    const songToAdd = {
-                        name: songName,
-                        url: musicUrl,
-                        artist: (song.artists && song.artists.map(artist => artist.name).join(', ')) || '未知艺术家',
-                        cover: song.img1v1Url || '',
-                        lyric: ''
-                    };
-                    
-                    addDebugLog(`准备添加的歌曲对象: ${JSON.stringify(songToAdd)}`);
-                    window.playlist.push(songToAdd);
-                    addDebugLog(`成功添加歌曲到播放列表，当前共有 ${window.playlist.length} 首歌曲`);
-                    window.updatePlaylist();
-                    window.renderSortableList();
-                    
-                    showTopRightToast(`已添加到播放列表: ${songName}`);
-                });
-                
-                resultItem.appendChild(songInfo);
-                resultItem.appendChild(addButton);
-                
-                resultItem.addEventListener('click', function() {
-                    const songId = this.getAttribute('data-id');
-                    const musicUrl = `https://music.163.com/song/media/outer/url?id=${songId}.mp3`;
-                    navigator.clipboard.writeText(musicUrl).then(() => {
-                        showTopRightToast(`已复制音乐链接`);
-                    }).catch(err => {
-                        console.error('复制失败:', err);
-                        showTopRightToast('复制失败，请手动复制');
-                    });
-                });
-                
-                resultsContainer.appendChild(resultItem);
+            results.forEach(song => {
+                const row = document.createElement('div');
+                row.className = 'search-result-item';
+                const info = document.createElement('div');
+                info.className = 'song-info';
+                const name = document.createElement('div');
+                name.className = 'song-name';
+                name.textContent = song.name;
+                const artist = document.createElement('div');
+                artist.className = 'song-artists';
+                artist.textContent = song.artist + (song.album ? ` · ${song.album}` : '');
+                info.append(name, artist);
+                const open = document.createElement('a');
+                open.className = 'upload-btn';
+                open.textContent = 'QQ音乐';
+                open.title = '在QQ音乐打开歌曲页面';
+                open.href = song.pageUrl;
+                open.target = '_blank';
+                open.rel = 'noopener noreferrer';
+                open.style.cssText = 'flex-shrink:0;margin-left:10px;text-decoration:none;';
+                row.append(info, open);
+                container.appendChild(row);
             });
         }
         function clearSearchResults() {
-            const resultsContainer = document.getElementById('searchResults');
-            if (resultsContainer) {
-                resultsContainer.innerHTML = '';
-                resultsContainer.style.display = 'none';
+            if (activeSearch) activeSearch.abort();
+            activeSearch = null;
+            const container = document.getElementById('searchResults');
+            if (container) {
+                container.replaceChildren();
+                container.style.display = 'none';
             }
         }
-
-        searchModalInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter' && this.value.trim()) {
-                const query = encodeURIComponent(this.value.trim());
-                const apiUrl = `https://163api.qijieya.cn/search?keywords=${query}`;
-                const resultsContainer = createSearchResultsContainer();
-                resultsContainer.innerHTML = '<div class="search-loading">搜索中...</div>';
-                resultsContainer.style.display = 'block';
-                fetch(apiUrl)
-                    .then(response => {
-                        if (!response.ok) {
-                            throw new Error('API请求失败');
-                        }
-                        return response.json();
-                    })
-                    .then(data => {
-                        addDebugLog(`搜索API返回的原始数据类型: ${typeof data}`);
-                        addDebugLog(`搜索API返回是否为数组: ${Array.isArray(data)}`);
-                        addDebugLog(`搜索API返回的原始数据: ${JSON.stringify(data, null, 2)}`);
-                        
-                        let songList = [];
-                        if (Array.isArray(data)) {
-                            songList = data;
-                            addDebugLog(`直接使用数组数据，长度: ${songList.length}`);
-                        } else if (data.result && Array.isArray(data.result.songs)) {
-                            songList = data.result.songs;
-                            addDebugLog(`使用data.result.songs，长度: ${songList.length}`);
-                        } else if (data.songs && Array.isArray(data.songs)) {
-                            songList = data.songs;
-                            addDebugLog(`使用data.songs，长度: ${songList.length}`);
-                        } else {
-                            addDebugLog(`无法识别的数据格式，尝试查找songs字段`);
-                            for (let key in data) {
-                                if (Array.isArray(data[key])) {
-                                    songList = data[key];
-                                    addDebugLog(`使用data.${key}，长度: ${songList.length}`);
-                                    break;
-                                }
-                            }
-                        }
-                        
-                        addDebugLog(`最终处理后的歌曲列表长度: ${songList.length}`);
-                        if (songList.length > 0) {
-                            addDebugLog(`第一首歌曲示例: ${JSON.stringify(songList[0], null, 2)}`);
-                        }
-                        
-                        displaySearchResults(songList);
-                    })
-                    .catch(error => {
-                        console.error('搜索出错:', error);
-                        addDebugLog(`搜索出错: ${error.message}`);
-                        const resultsContainer = createSearchResultsContainer();
-                        resultsContainer.innerHTML = `<div class="search-error">搜索出错: ${error.message}</div>`;
-                    });
+        searchModalInput.addEventListener('input', clearSearchResults);
+        searchModalInput.addEventListener('keydown', async function(e) {
+            if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
+            e.preventDefault();
+            clearSearchResults();
+            const query = this.value.trim();
+            if (!query) return;
+            const controller = new AbortController();
+            activeSearch = controller;
+            let timedOut = false;
+            const timeout = setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+            }, 15000);
+            showSearchStatus('搜索中...', 'search-loading');
+            try {
+                const results = await window.ImusicSearch.search(query, { signal: controller.signal });
+                if (activeSearch !== controller || controller.signal.aborted) return;
+                displaySearchResults(results);
+                addDebugLog(`QQ音乐搜索完成，共 ${results.length} 条结果`);
+            } catch (error) {
+                if (activeSearch !== controller) return;
+                if (controller.signal.aborted && !timedOut) return;
+                const message = timedOut ? '搜索超时，请稍后重试' : `搜索出错：${error.message}`;
+                showSearchStatus(message, 'search-error');
+                addDebugLog(message);
+            } finally {
+                clearTimeout(timeout);
+                if (activeSearch === controller) activeSearch = null;
             }
         });
         searchModalClose.addEventListener('click', () => {
@@ -1218,11 +1140,12 @@ return false;
         function closeChangelogModal() {
             const dontShowAgain = document.getElementById('dontShowAgain').checked;
             if (dontShowAgain) {
-                localStorage.setItem('hasSeenChangelog', 'true');
+                localStorage.setItem('seenChangelogVersion', appVersion);
             }
             closeModal('changelogModal');
         }
-        function checkShowChangelog() { //989-1005:强制更新方法
+        function checkShowChangelog() {
+            if (localStorage.getItem('seenChangelogVersion') === appVersion) return;
             setTimeout(() => {
                 const modal = document.getElementById('changelogModal');
             //    const forceUpdate = document.getElementById('forceUpdate');
